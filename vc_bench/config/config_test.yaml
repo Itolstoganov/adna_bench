@@ -1,0 +1,75 @@
+# Small end-to-end run of the whole vc_bench workflow: both samples, both
+# aligners, both conditions, one 0.02x read set (~1-2M reads), calls on chr21
+# only. Shares data_dir with the full config: the reference, indexes, masks,
+# downloads and pool-depth estimates are built once (by whichever config runs
+# first) and reused. Only the test outputs go to vc_bench/test/.
+#   vc_bench/run.py --test --cores 32
+
+data_dir: vc_bench/data
+work_dir: vc_bench/test/data
+results_dir: vc_bench/test/results
+
+conda_env: vc_bench/envs/vc-bench.yml
+
+samples:
+  denisovan:
+    ena_project: PRJEB3092
+    truth_vcf_dir: altai_Denisovan
+runs_table: vc_bench/config/runs.tsv
+
+truth:
+  zenodo_record: 14552025
+  keep_archive: false
+  chroms: [chr21]
+  min_gq: 30
+  dp_quantiles: [0.025, 0.975]
+  homref_frac: 0.002
+  seed: 42
+
+pool:
+  fraction: 0.2
+  seed: 42
+  parallel_downloads: 2
+
+depth_estimate:
+  fraction: 0.01
+  seed: 7
+  min_mapq: 25
+
+damage:
+  positions: 10
+  min_mapq: 25
+
+depths:
+  - {depth: 0.02}
+conditions: [untrimmed, trimmed]
+trim: 2
+min_len: 35
+
+aligners:
+  - id: bwaaln
+    type: bwaaln
+    name: BWA-aln
+    arguments: "-n 0.01 -o 2 -l 1024"
+  - id: strobealign
+    type: strobealign
+    name: "strobealign --adna"
+    commit: ea083d024838e66081086f835e1dd9459b5d85e7
+    index_arguments: "--adna --ry-len 8 -r 50"
+    arguments: "--adna --ry-len 8 -M 500 --ssw -r 50"
+    extra_mapq: [40, 50]
+
+mapq: [0, 1, 10, 20, 25, 30]
+min_bq: 30
+draws: 3
+call_seed: 1
+dedup_min_len: 35
+
+plot_depth: 0.02x
+
+threads:
+  align: 16
+  bwa_index: 1
+  strobealign_index: 16
+  genmap: 32
+  truth: 1

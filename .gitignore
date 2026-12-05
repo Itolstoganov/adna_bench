@@ -14,3 +14,5 @@ meta_bench/runs
 workflow/.snakemake/*
 *__pycache__*
 vc_bench/data
+vc_bench/test
+vc_bench/bin

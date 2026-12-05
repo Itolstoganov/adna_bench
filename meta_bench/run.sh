@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Full metagenomic benchmark, end to end. Four steps:
+# Runs the metagenomic benchmark in 4 steps:
 #
 #   1. databases   download the KrakenUniq and MALT databases
 #   2. simulate    simulate 10 ancient metagenomic samples with gargammel
-#   3. ameta       run aMeta (benchmark fork: KrakenUniq -> MALT + strobealign/ngsLCA
-#                  -> authentication) with config/ameta.yaml
+#   3. ameta       run aMeta (modified version that includes various aligners) with config/ameta.yaml
 #   4. summary     score the authentication results against the simulation ground truth,
 #                  and summarise runtime and memory from the Snakemake benchmarks
 #
@@ -30,9 +29,6 @@
 # while it downloads (350 GB once unpacked); step 3 another ~300 GB. The download
 # targets are read out of the aMeta config, so they always match the paths aMeta
 # will look in.
-#
-# This deliberately does not use run_ameta.sh (which adds a systemd cgroup hard RAM
-# cap and picks a samplesheet); step 3 is the plain snakemake command.
 set -euo pipefail
 
 MB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"      # meta_bench/

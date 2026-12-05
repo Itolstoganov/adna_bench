@@ -1,0 +1,56 @@
+# vc_bench: variant-calling benchmark on real aDNA (Altai Denisovan reads vs.
+# the Liang et al. 2025 CHM13 genotypes).
+# Run from the repository root (vc_bench/run.py wraps this):
+#   snakemake -s vc_bench/Snakefile --use-conda --cores 64
+#
+# Steps (rules/):
+#   download.smk   CHM13, truth VCFs (Zenodo), ENA reads -> subsampled pool
+#   reference.smk  bwa / strobealign indexes, region masks
+#   truth.smk      truth callable set per sample
+#   reads.smk      pool depth, damage profiles, nested test read sets
+#   align.smk      per-library alignment, merge, dedup
+#   calls.smk      random-haploid calls at truth sites, metrics
+#   report.smk     plots, runtime table
+
+configfile: "vc_bench/config/config.yaml"
+
+include: "rules/common.smk"
+include: "rules/download.smk"
+include: "rules/reference.smk"
+include: "rules/truth.smk"
+include: "rules/reads.smk"
+include: "rules/align.smk"
+include: "rules/calls.smk"
+include: "rules/report.smk"
+
+# Need internet; under SLURM they run on the submit host.
+localrules: download, download_chm13, download_truth_vcfs, download_reads, compile_strobealign
+
+
+rule all:
+    input:
+        f"{WORK}/metrics_snv.tsv",
+        PLOT_FILES,
+        f"{RESULTS}/runtime.tsv",
+        expand(f"{WORK}/truth/callable/{{sample}}/summary.tsv", sample=SAMPLE_NAMES),
+        [f"{DATA}/depth_est/damage_{run}.tsv" for s in SAMPLE_NAMES for run in RUN_LIST[s]],
+        f"{MASKS}/summary.txt",
+
+
+# Inputs only: downloads, indexes, masks, truth sets and test reads.
+rule prepare:
+    input:
+        BWA_INDEX,
+        [strobealign_index(a) for a in ALIGNERS.values() if a["type"] == "strobealign"],
+        f"{MASKS}/summary.txt",
+        expand(f"{WORK}/truth/callable/{{sample}}/summary.tsv", sample=SAMPLE_NAMES),
+        [test_reads(s, c, d, run) for s in SAMPLE_NAMES for c in CONDS for d in DEPTH_LABELS
+         for run in RUN_LIST[s]],
+
+
+# Downloads only: reference, truth VCFs, read pools.
+rule download:
+    input:
+        REF,
+        [truth_vcf(s, c) for s in SAMPLE_NAMES for c in AUTOSOMES],
+        [pool_fastq(s, run) for s in SAMPLE_NAMES for run in RUN_LIST[s]],

@@ -1,0 +1,99 @@
+# vc_bench: aDNA variant-calling benchmark on real data (design: vc_bench/PLAN.md).
+# Run from the repository root:  vc_bench/run.py --cores 64
+# Paths are relative to the repository root.
+
+# Shared inputs: reference + indexes, masks, downloaded reads and truth VCFs,
+# pool-depth estimates and damage profiles. Large (~1 TB peak while
+# downloading, ~200 GB after).
+data_dir: vc_bench/data
+# Per-run outputs: test reads, truth callable sets, alignments, calls,
+# metrics. May point elsewhere (the test config does) to reuse data_dir.
+work_dir: vc_bench/data
+results_dir: vc_bench/results
+
+# Tools: a conda env file (path ends in .yml/.yaml, relative to the repo root)
+# or the name of an existing env, e.g. "vc-bench".
+conda_env: vc_bench/envs/vc-bench.yml
+
+# Samples. ENA runs (accession, URL, md5) are pinned in runs_table.
+# truth_vcf_dir: directory inside the Zenodo archive (archaic_vcf/<dir>/chm13/).
+samples:
+  denisovan:
+    ena_project: PRJEB3092
+    truth_vcf_dir: altai_Denisovan
+runs_table: vc_bench/config/runs.tsv
+
+# Truth: Liang et al. 2025, Zenodo record 14552025 (archaic_vcf.tar.gz, 45 GB).
+truth:
+  zenodo_record: 14552025
+  keep_archive: false
+  chroms: [chr1, chr2, chr3, chr4, chr5, chr6, chr7, chr8, chr9, chr10, chr11,
+           chr12, chr13, chr14, chr15, chr16, chr17, chr18, chr19, chr20, chr21, chr22]
+  min_gq: 30
+  dp_quantiles: [0.025, 0.975]
+  homref_frac: 0.002
+  seed: 42
+
+# Read pool: every ENA run file is downloaded, md5-checked, Bernoulli-
+# subsampled to `fraction` (Park-Miller LCG, `seed`) and the full file deleted.
+pool:
+  fraction: 0.2
+  seed: 42
+  parallel_downloads: 2      # full files on disk at once (largest is 64 GB)
+
+# Pool depth: a `fraction` sample of the pool mapped with bwa aln; depth =
+# MAPQ>=25, >=35 bp, aligned autosomal bases / autosomal length, rounded to
+# 2 decimals (the value the test-read fractions are derived from).
+depth_estimate:
+  fraction: 0.01
+  seed: 7
+  min_mapq: 25
+
+# Residual damage from the depth-estimate sample, per run (library).
+damage:
+  positions: 10
+  min_mapq: 25
+
+# Test read sets, drawn nested from the pool (0.5x_r1 ⊂ 1x ⊂ 2x ⊂ 5x).
+# Replicate r uses its own random stream; a depth with replicates: 1 is
+# labelled "<d>x", otherwise "<d>x_r1".."<d>x_rN".
+# Full version: add {depth: 2} and {depth: 5}.
+depths:
+  - {depth: 0.5, replicates: 3}
+  - {depth: 1}
+conditions: [untrimmed, trimmed]
+trim: 2          # bp removed from each end in the "trimmed" condition
+min_len: 35      # reads shorter than this (after trimming) are dropped
+
+# Aligners. id = directory name under aln/ and calls/; name = plot label.
+aligners:
+  - id: bwaaln
+    type: bwaaln
+    name: BWA-aln
+    arguments: "-n 0.01 -o 2 -l 1024"
+  - id: strobealign
+    type: strobealign
+    name: "strobealign --adna"
+    commit: ea083d024838e66081086f835e1dd9459b5d85e7   # partial-rymers, 0.20.0
+    # Seeding parameters baked into the index; -r fixed so the seeding preset
+    # does not depend on the first 500 reads of each library.
+    index_arguments: "--adna --ry-len 8 -r 50"
+    arguments: "--adna --ry-len 8 -M 500 --ssw -r 50"
+    extra_mapq: [40, 50]    # MAPQ goes to 60 (bwa aln stops at 37)
+
+# Calling at the truth SNV sites (random-haploid draws).
+mapq: [0, 1, 10, 20, 25, 30]
+min_bq: 30
+draws: 3
+call_seed: 1
+dedup_min_len: 35
+
+# Plots: the depth set used for the per-MAPQ plots.
+plot_depth: 1x
+
+threads:
+  align: 32
+  bwa_index: 1
+  strobealign_index: 16
+  genmap: 32
+  truth: 22

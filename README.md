@@ -4,6 +4,7 @@ Benchmarks for ancient-DNA tools on [gargammel](https://github.com/grenaud/garga
 
 - `simx/` — read mapping accuracy benchmark ([strobealign](https://github.com/ksahlin/strobealign), [bwa](https://github.com/lh3/bwa) aln/mem, [bowtie2](https://github.com/BenLangmead/bowtie2)).
 - `meta_bench/` — metagenomic taxonomic profiler benchmark ([aMeta](https://github.com/NBISweden/aMeta)).
+- `vc_bench/` — variant-calling benchmark on real aDNA reads (Altai Neanderthal and Denisovan) against high-coverage genotypes.
 
 All commands are run from the repository root.
 
@@ -39,6 +40,25 @@ conda activate adna-eval
    `-n` performs a dry run.
 
 Results are written to `simx/result/`: per-dataset `accuracy_table.tsv`, `resource_table.tsv` and `plots/`, plus `summary_plots.pdf`.
+
+## Variant-calling benchmark (vc_bench)
+
+Low-coverage test sets drawn from the ENA reads of the Altai Denisovan are aligned with each aligner, deduplicated and called at the truth sites (random-haploid, MAPQ sweep). The CHM13 genotypes of [Liang et al. 2025](https://doi.org/10.5281/zenodo.14552025) are used as ground truth.
+
+```bash
+vc_bench/run.py --cores 64                # whole benchmark
+vc_bench/run.py --cores 8 download        # downloads only
+vc_bench/run.py --cores 64 prepare        # downloads, indexes, masks, truth sets, test reads
+vc_bench/run.py --test --cores 32         # small end-to-end run (0.02x, calls on chr21)
+vc_bench/run.py --slurm                   # SLURM (set account/partition in vc_bench/profiles/slurm/config.yaml)
+```
+
+Tools come from `vc_bench/envs/vc-bench.yml` (snakemake `--use-conda`); set `conda_env: vc-bench` in the config to use an existing env of that name instead. Building strobealign needs `cargo`, `wget` and `unzip`.
+
+Outputs: metrics in `vc_bench/data/metrics_snv.tsv`, plots and `runtime.tsv` in `vc_bench/results/`. The test run writes to `vc_bench/test/` and reuses the reference, indexes, masks and downloads of `vc_bench/data/`.
+
+**Disk** the downloads require ~250 GB disk initially. Kept afterwards: 20% read pools 66 GB, truth VCFs 24 GB, reference + bwa/strobealign indexes 35 GB, test reads 127 GB (0.5x to 5x), alignments ~145 GB for the 0.5x (3 replicates) + 1x sets. 
+**Time/memory:** bwa aln takes ~3.5 h (Denisovan) per 1x set on 32 threads, strobealign a few minutes with ~24 GB RAM; genmap (map35_50 mask) needs ~64 GB RAM.
 
 ## Metagenomic profiling benchmark (meta_bench)
 

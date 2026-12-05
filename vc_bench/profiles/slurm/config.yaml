@@ -1,0 +1,24 @@
+# SLURM profile: vc_bench/run.py --slurm
+# (snakemake --profile vc_bench/profiles/slurm). Rules declare threads,
+# mem_mb and runtime (minutes) themselves; adjust account/partition here.
+
+executor: slurm
+
+default-resources:
+  slurm_account: "XXX"    # Adjust or set $SLURM_ACCOUNT
+  slurm_partition: "YYY"  # Adjust
+  runtime: 120
+  mem_mb: 4000
+
+set-resources:
+  pool_sample:
+    runtime: 480
+  draw_test_reads:
+    runtime: 240
+
+# Downloads and the strobealign build are local rules (they need internet):
+# under SLURM they run on the submit host. To fetch everything first:
+#   vc_bench/run.py --cores 4 download
+rerun-triggers: mtime
+jobs: 200
+printshellcmds: true
